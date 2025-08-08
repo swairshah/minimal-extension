@@ -1,3 +1,6 @@
+import { makeLLMCall } from './llm.js';
+import { getPageContent } from './pageContent.js';
+
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing #${id}`);
@@ -15,8 +18,18 @@ function appendLine(text: string) {
   out.scrollTop = out.scrollHeight;
 }
 
-helloBtn.addEventListener('click', () => {
-  appendLine("Hello from your side panel.");
+helloBtn.addEventListener('click', async () => {
+  appendLine("Getting page content...");
+  
+  try {
+    const pageContent = await getPageContent();
+    appendLine("Making LLM call with page content...");
+    
+    const response = await makeLLMCall(`Please summarize this webpage:\n\n${pageContent}`);
+    appendLine(`AI Summary: ${response}`);
+  } catch (error) {
+    appendLine(`Error: ${error}`);
+  }
 });
 
 timeBtn.addEventListener('click', () => {
