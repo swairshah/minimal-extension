@@ -1,0 +1,27 @@
+{
+  "dependencies": {
+    "@ai-sdk/openai": "^2.0.0",
+    "ai": "^5.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "@types/chrome": "^0.0.268",
+    "puppeteer": "^23.10.0"
+  },
+  "name": "minimal",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "build": "bun run clean && bun run build:ts && bun run copy:assets",
+    "build:ts": "tsc",
+    "copy:assets": "cp manifest.json sidepanel.html style.css dist/",
+    "clean": "rm -rf dist && mkdir -p dist",
+    "dev": "bun run build && bun run build:ts --watch",
+    "start": "bun run build && open -a 'Google Chrome' --args --load-extension=$(pwd)/dist",
+    "test": "bun run build && node test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": ""
+}
