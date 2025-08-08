@@ -9,8 +9,10 @@ function el<T extends HTMLElement>(id: string): T {
 
 const out = el<HTMLTextAreaElement>('out');
 const helloBtn = el<HTMLButtonElement>('hello');
-const timeBtn = el<HTMLButtonElement>('time');
+const selectorBtn = el<HTMLButtonElement>('selector');
 const clearBtn = el<HTMLButtonElement>('clear');
+
+let selectorActive = false;
 
 function appendLine(text: string) {
   const prefix = out.value ? "\n" : "";
@@ -18,24 +20,86 @@ function appendLine(text: string) {
   out.scrollTop = out.scrollHeight;
 }
 
-helloBtn.addEventListener('click', async () => {
-  appendLine("Getting page content...");
-  
+async function getContentToAnalyze(): Promise<string> {
+  // Check if we have a selected element first
   try {
-    const pageContent = await getPageContent();
-    appendLine("Making LLM call with page content...");
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab.id) {
+      const response = await chrome.tabs.sendMessage(tab.id, { type: 'get-selected-content' });
+      if (response?.hasSelection && response?.content) {
+        return response.content;
+      }
+    }
+  } catch (error) {
+    console.log('No selected element, using full page content');
+  }
+  
+  // Fall back to full page content
+  return await getPageContent();
+}
+
+helloBtn.addEventListener('click', async () => {
+  await triggerSummarize();
+});
+
+selectorBtn.addEventListener('click', async () => {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab.id) {
+      appendLine("Error: No active tab");
+      return;
+    }
+
+    const response = await chrome.tabs.sendMessage(tab.id, { type: 'toggle-selector' });
+    selectorActive = response?.active || false;
     
-    const response = await makeLLMCall(`Please summarize this webpage:\n\n${pageContent}`);
-    appendLine(`AI Summary: ${response}`);
+    selectorBtn.textContent = selectorActive ? 'Stop Selecting' : 'Select Element';
+    appendLine(selectorActive ? "Click on an element to select it" : "Element selection disabled");
   } catch (error) {
     appendLine(`Error: ${error}`);
   }
 });
 
-timeBtn.addEventListener('click', () => {
-  appendLine(`Now: ${new Date().toLocaleString()}`);
+
+
+clearBtn.addEventListener('click', async () => { 
+  out.value = "";
+  
+  // Also clear any selected element
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab.id) {
+      await chrome.tabs.sendMessage(tab.id, { type: 'clear-selection' });
+    }
+  } catch (error) {
+    // Ignore errors if tab doesn't have content script
+  }
 });
 
-clearBtn.addEventListener('click', () => { 
-  out.value = ""; 
+// Create a function to trigger summarize (for reuse)
+async function triggerSummarize() {
+  appendLine("Getting content...");
+  
+  try {
+    const content = await getContentToAnalyze();
+    appendLine("Making LLM call...");
+    
+    const response = await makeLLMCall(`Please summarize this content:\n\n${content}`);
+    appendLine(`AI Summary: ${response}`);
+  } catch (error) {
+    appendLine(`Error: ${error}`);
+  }
+}
+
+// Listen for messages
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === 'element-selected') {
+    appendLine(`Element selected: ${message.element.tagName}${message.element.id ? '#' + message.element.id : ''}`);
+    selectorActive = false;
+    selectorBtn.textContent = 'Select Element';
+  }
+  
+  if (message.type === 'trigger-summarize') {
+    triggerSummarize();
+  }
 });

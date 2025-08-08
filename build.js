@@ -14,7 +14,7 @@ fs.mkdirSync('dist', { recursive: true });
 
 // Bundle TypeScript files with environment variables
 esbuild.buildSync({
-  entryPoints: ['src/service_worker.ts', 'src/sidepanel.ts'],
+  entryPoints: ['src/service_worker.ts', 'src/sidepanel.ts', 'src/selector.ts'],
   bundle: true,
   outdir: 'dist',
   format: 'esm',
